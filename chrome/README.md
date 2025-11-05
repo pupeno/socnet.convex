@@ -13,7 +13,7 @@ chrome/
 │   │   └── popup.css   # Styles
 │   └── background/     # Background service worker
 │       └── background.ts
-├── public/             # Static assets (icons)
+├── dist/               # Build output (generated, gitignored)
 ├── manifest.json       # Extension manifest (Manifest V3)
 ├── vite.config.ts      # Build configuration
 └── tsconfig.json       # TypeScript configuration
