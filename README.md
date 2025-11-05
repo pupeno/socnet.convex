@@ -1,3 +1,45 @@
+# Socnet
+
+## Live development
+
+To work on this application, run:
+
+```
+npm run dev
+```
+
+which runs the backend, frontend and Chrome extension.
+
+### Install the Chrome extension
+
+1. Open Chrome and navigate to `chrome://extensions/`
+2. Enable "Developer mode" (toggle in top right)
+3. Click "Load unpacked"
+4. Select the `chrome/dist` directory
+
+## Destribute the extension
+
+To distribute your extension:
+
+1. **Build the extension**:
+   ```bash
+   npm run build:chrome
+   ```
+
+2. **Package for Chrome Web Store**:
+   - Navigate to the `chrome/` directory
+   - Create a ZIP file containing only the contents of `chrome/dist/`
+   - Do NOT include the `dist/` folder itself, just its contents
+   - Example: `cd chrome/dist && zip -r ../extension.zip .`
+
+3. **Upload to Chrome Web Store**:
+   - Go to [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)
+   - Create a new item or update an existing one
+   - Upload the ZIP file
+   - Complete the store listing and submit for review
+   
+---
+
 # Welcome to your Convex + Next.js + WorkOS AuthKit app
 
 This is a [Convex](https://convex.dev/) project migrated to use WorkOS AuthKit for authentication.
