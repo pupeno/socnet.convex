@@ -1,0 +1,38 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "type": "npm",
+            "script": "dev",
+            "problemMatcher": [],
+            "label": "npm run dev"
+        },
+        {
+            "type": "npm",
+            "script": "test",
+            "problemMatcher": [],
+            "label": "npm run test"
+        },
+        {
+            "type": "npm",
+            "script": "test:coverage",
+            "problemMatcher": [],
+            "label": "npm run test:coverage",
+            "detail": "Run all tests with coverage"
+        },
+        {
+            "type": "npm",
+            "script": "tsc",
+            "problemMatcher": "$tsc",
+            "label": "npm run tsc",
+            "detail": "Typecheck all TypeScript files",
+        },
+        {
+            "type": "npm",
+            "script": "lint",
+            "problemMatcher": "$eslint-compact",
+            "label": "npm run lint",
+            "detail": "Lint code",
+        },
+    ]
+}
