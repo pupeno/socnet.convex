@@ -17,7 +17,7 @@ which runs the backend, frontend and Chrome extension.
 3. Click "Load unpacked"
 4. Select the `chrome/dist` directory
 
-## Destribute the extension
+## Distribute the extension
 
 To distribute your extension:
 
