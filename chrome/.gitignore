@@ -1,0 +1,7 @@
+# Chrome Extension Build Output
+dist/
+node_modules/
+
+# Development
+*.log
+.DS_Store
