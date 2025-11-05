@@ -13,6 +13,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@crxjs/vite-plugin": "^2.2.1",
     "@tailwindcss/postcss": "^4.1.16",
     "@types/chrome": "^0.0.280",
     "@types/react": "^19",
