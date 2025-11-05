@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+
+body {
+  width: 350px;
+  min-height: 200px;
+}

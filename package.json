@@ -13,11 +13,13 @@
     "url": "https://github.com/workos/template-convex-nextjs-authkit/issues"
   },
   "scripts": {
-    "dev": "npm-run-all --parallel dev:frontend dev:backend",
+    "dev": "npm-run-all --parallel dev:frontend dev:backend dev:chrome",
     "dev:frontend": "next dev",
     "dev:backend": "convex dev",
+    "dev:chrome": "vite build --watch --mode development --config chrome/vite.config.ts",
     "predev": "convex dev --until-success && convex dashboard",
     "build": "next build",
+    "build:chrome": "vite build --config chrome/vite.config.ts",
     "start": "next start",
     "lint": "next lint",
     "format": "prettier --write ."
@@ -31,16 +33,20 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@crxjs/vite-plugin": "^2.2.1",
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
+    "@types/chrome": "^0.0.280",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^4.3.4",
     "eslint": "^9",
     "eslint-config-next": "15.2.3",
     "npm-run-all2": "^5.0.0",
     "prettier": "^3.5.3",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vite": "^6.1.0"
   }
 }
