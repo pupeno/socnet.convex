@@ -45,6 +45,63 @@ const Popup: React.FC = () => {
 const AuthenticatedContent: React.FC = () => {
   // Test the Convex connection by querying data
   const data = useQuery(api.myFunctions.listNumbers, { count: 10 });
+  const [isRunning, setIsRunning] = React.useState(false);
+  const [nextAction, setNextAction] = React.useState<string | null>(null);
+  const [countdown, setCountdown] = React.useState(0);
+
+  React.useEffect(() => {
+    // Check initial status
+    chrome.runtime.sendMessage({ action: 'getStatus' }, (response) => {
+      if (response?.running !== undefined) {
+        setIsRunning(response.running);
+      }
+    });
+
+    // Load initial navigation state
+    chrome.storage.local.get('navigationState', (result) => {
+      if (result.navigationState) {
+        setIsRunning(result.navigationState.isRunning);
+        setNextAction(result.navigationState.nextAction);
+        setCountdown(result.navigationState.countdown || 0);
+      }
+    });
+
+    // Listen for storage changes
+    const handleStorageChange = (changes: { [key: string]: chrome.storage.StorageChange }) => {
+      if (changes.navigationState) {
+        const state = changes.navigationState.newValue;
+        if (state) {
+          setIsRunning(state.isRunning);
+          setNextAction(state.nextAction);
+          setCountdown(state.countdown || 0);
+        }
+      }
+    };
+
+    chrome.storage.onChanged.addListener(handleStorageChange);
+
+    return () => {
+      chrome.storage.onChanged.removeListener(handleStorageChange);
+    };
+  }, []);
+
+  const handleStart = () => {
+    chrome.runtime.sendMessage({ action: 'start' }, (response) => {
+      if (response?.success) {
+        setIsRunning(true);
+      }
+    });
+  };
+
+  const handleStop = () => {
+    chrome.runtime.sendMessage({ action: 'stop' }, (response) => {
+      if (response?.success) {
+        setIsRunning(false);
+        setNextAction(null);
+        setCountdown(0);
+      }
+    });
+  };
 
   return (
     <>
@@ -68,6 +125,35 @@ const AuthenticatedContent: React.FC = () => {
           </div>
         ) : (
           <p className="text-sm text-red-600">Failed to connect</p>
+        )}
+      </div>
+
+      {isRunning && nextAction && (
+        <div className="mt-4 p-3 bg-blue-50 rounded border border-blue-200">
+          <p className="text-sm text-gray-700 mb-1">
+            <strong>Next:</strong> {nextAction}
+          </p>
+          <p className="text-lg font-semibold text-blue-600">
+            {countdown}s
+          </p>
+        </div>
+      )}
+
+      <div className="mt-4">
+        {isRunning ? (
+          <button
+            onClick={handleStop}
+            className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition-colors w-full"
+          >
+            Stop
+          </button>
+        ) : (
+          <button
+            onClick={handleStart}
+            className="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 transition-colors w-full"
+          >
+            Start
+          </button>
         )}
       </div>
     </>
