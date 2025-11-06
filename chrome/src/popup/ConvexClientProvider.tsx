@@ -29,68 +29,100 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 // Module-level promise cache to prevent concurrent fetches
 let fetchPromise: Promise<AuthStatus> | null = null;
+let cachedResult: AuthStatus | null = null;
+let cacheTimestamp: number = 0;
 let lastTokenFetchTime: number = 0;
 const TOKEN_REFRESH_COOLDOWN = 5000;
+const RESULT_CACHE_MS = 500; // Cache result for 500ms to handle rapid remounts
 
-async function fetchAuthStatus(): Promise<AuthStatus> {
-  try {
-    const response = (await chrome.runtime.sendMessage({
-      type: 'FETCH_AUTH_STATUS',
-      url: `${WEB_APP_URL}/api/auth-status`,
-    })) as ChromeMessageResponse | undefined;
-
-    if (response?.success && response.data) {
-      return response.data;
-    }
-  } catch (error) {
-    console.error('[AuthProvider] Failed to fetch auth status:', error);
+function fetchAuthStatus(): Promise<AuthStatus> {
+  const now = Date.now();
+  
+  // If there's already a fetch in progress, return it
+  if (fetchPromise) {
+    return fetchPromise;
   }
 
-  return {
-    isAuthenticated: false,
-    user: null,
-    accessToken: null,
-  };
+  // If we have a recent cached result, return it immediately
+  if (cachedResult && now - cacheTimestamp < RESULT_CACHE_MS) {
+    return Promise.resolve(cachedResult);
+  }
+
+  // Create promise first, then assign atomically
+  const promise = (async () => {
+    try {
+      const response = (await chrome.runtime.sendMessage({
+        type: 'FETCH_AUTH_STATUS',
+        url: `${WEB_APP_URL}/api/auth-status`,
+      })) as ChromeMessageResponse | undefined;
+
+      let result: AuthStatus;
+      if (response?.success && response.data) {
+        result = response.data;
+      } else {
+        result = {
+          isAuthenticated: false,
+          user: null,
+          accessToken: null,
+        };
+      }
+
+      // Cache the result
+      cachedResult = result;
+      cacheTimestamp = Date.now();
+
+      return result;
+    } catch (error) {
+      console.error('[AuthProvider] Failed to fetch auth status:', error);
+      const result: AuthStatus = {
+        isAuthenticated: false,
+        user: null,
+        accessToken: null,
+      };
+      cachedResult = result;
+      cacheTimestamp = Date.now();
+      return result;
+    } finally {
+      // Clear the promise after it resolves
+      fetchPromise = null;
+    }
+  })();
+
+  // Assign synchronously
+  fetchPromise = promise;
+  
+  return promise;
 }
 
 function AuthProvider({ children }: { children: ReactNode }) {
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   // Use ref to track latest authStatus without causing fetchAccessToken to change
   const authStatusRef = useRef<AuthStatus | null>(null);
+  // Track if this component instance has initiated a fetch
+  const hasInitiatedFetch = useRef(false);
 
   // Keep ref in sync with state
   useEffect(() => {
     authStatusRef.current = authStatus;
   }, [authStatus]);
 
-  // Fetch auth status on mount
+  // Fetch auth status on mount - only once per component instance
   useEffect(() => {
-    // If there's already a fetch in progress, wait for it
-    if (fetchPromise) {
-      fetchPromise.then(setAuthStatus).catch(() => {
-        setAuthStatus({
-          isAuthenticated: false,
-          user: null,
-          accessToken: null,
-        });
-      });
+    // Prevent this effect from running twice (React StrictMode)
+    if (hasInitiatedFetch.current) {
       return;
     }
+    hasInitiatedFetch.current = true;
 
-    // Start new fetch
-    fetchPromise = fetchAuthStatus();
-    fetchPromise
-      .then((status) => {
-        setAuthStatus(status);
-        fetchPromise = null;
-      })
+    // Always use fetchAuthStatus - it handles deduplication internally
+    fetchAuthStatus()
+      .then(setAuthStatus)
       .catch(() => {
         setAuthStatus({
           isAuthenticated: false,
           user: null,
           accessToken: null,
         });
-        fetchPromise = null;
       });
   }, []);
 
@@ -111,21 +143,10 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
         lastTokenFetchTime = now;
 
-        // If there's already a fetch in progress, wait for it
-        if (fetchPromise) {
-          const status = await fetchPromise;
-          return status.accessToken;
-        }
-
-        // Start new fetch
-        fetchPromise = fetchAuthStatus();
-        try {
-          const status = await fetchPromise;
-          setAuthStatus(status);
-          return status.accessToken;
-        } finally {
-          fetchPromise = null;
-        }
+        // Use the shared fetch function which handles deduplication
+        const status = await fetchAuthStatus();
+        setAuthStatus(status);
+        return status.accessToken;
       }
 
       return currentStatus.accessToken;
