@@ -2,11 +2,6 @@ import { ReactNode, useState, useCallback, useContext, createContext, useEffect,
 import { ConvexReactClient } from 'convex/react';
 import { ConvexProviderWithAuth } from 'convex/react';
 
-const WEB_APP_URL = import.meta.env.VITE_WEB_APP_URL;
-if (!WEB_APP_URL) {
-  throw new Error('VITE_WEB_APP_URL environment variable is missing.');
-}
-
 interface AuthStatus {
   isAuthenticated: boolean;
   user: { id: string; email: string } | null;
@@ -50,10 +45,13 @@ function fetchAuthStatus(): Promise<AuthStatus> {
 
   // Create promise first, then assign atomically
   const promise = (async () => {
+    if (!import.meta.env.VITE_WEB_APP_URL) {
+      throw new Error('VITE_WEB_APP_URL environment variable is missing.');
+    }
     try {
       const response = (await chrome.runtime.sendMessage({
         type: 'FETCH_AUTH_STATUS',
-        url: `${WEB_APP_URL}/api/auth-status`,
+        url: `${import.meta.env.VITE_WEB_APP_URL}/api/auth-status`,
       })) as ChromeMessageResponse | undefined;
 
       let result: AuthStatus;
@@ -173,11 +171,10 @@ function useAuth(): AuthContextValue {
 
 export function ConvexClientProvider({ children }: { children: ReactNode }) {
   const [convex] = useState(() => {
-    const convexUrl = import.meta.env.VITE_CONVEX_URL;
-    if (!convexUrl) {
+    if (!import.meta.env.VITE_CONVEX_URL) {
       throw new Error('VITE_CONVEX_URL is not set');
     }
-    return new ConvexReactClient(convexUrl);
+    return new ConvexReactClient(import.meta.env.VITE_CONVEX_URL);
   });
 
   return (
