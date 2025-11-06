@@ -1,4 +1,4 @@
-import { ReactNode, useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { ReactNode, useState, useEffect, useCallback, useRef } from 'react';
 import { ConvexReactClient } from 'convex/react';
 import { ConvexProviderWithAuth } from 'convex/react';
 
@@ -24,7 +24,6 @@ let authStatusPromise: Promise<AuthStatus> | null = null;
 let cachedAuthStatus: AuthStatus | null = null;
 let lastTokenFetchTime: number = 0;
 let fetchInitiatedGlobally: boolean = false;
-let hookInstanceCounter = 0;
 const TOKEN_REFRESH_COOLDOWN = 5000; // Don't refresh more than once per 5 seconds
 
 // Helper function to create the auth status fetch promise atomically
@@ -93,8 +92,6 @@ async function fetchAuthStatusOnce(): Promise<AuthStatus> {
 
 // Hook to fetch auth status from the web app
 function useAuth() {
-  const instanceId = useRef(++hookInstanceCounter).current;
-
   // Initialize state with cached value if available
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(() => {
     return cachedAuthStatus;
