@@ -5,7 +5,8 @@ export default defineManifest({
   name: 'SocNet Extension',
   version: '1.0.0',
   description: 'A Chrome extension built with TypeScript and React',
-  permissions: ['storage', 'activeTab', 'tabs'],
+  permissions: ['storage', 'activeTab', 'tabs', 'cookies'],
+  host_permissions: ['http://localhost:3000/*', 'https://*/*'],
   action: {
     default_popup: 'src/popup/popup.html',
     default_icon: {
