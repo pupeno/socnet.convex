@@ -27,20 +27,13 @@ let fetchInitiatedGlobally: boolean = false;
 let hookInstanceCounter = 0;
 const TOKEN_REFRESH_COOLDOWN = 5000; // Don't refresh more than once per 5 seconds
 
-const DEBUG = import.meta.env.DEV;
-const log = DEBUG ? console.log : () => { };
-
 // Helper function to create the auth status fetch promise atomically
 // This function should ONLY be called when we're sure no promise exists
 function createAuthStatusPromise(): Promise<AuthStatus> {
   // Double-check that no promise exists (defensive programming)
   if (authStatusPromise) {
-    console.log('[createAuthStatusPromise] WARNING: Promise already exists, returning existing promise');
     return authStatusPromise;
   }
-  
-  console.log('[createAuthStatusPromise] Creating new fetch promise - THIS WILL MAKE AN HTTP REQUEST');
-  log('[createAuthStatusPromise] Creating new fetch promise');
   
   // Create and assign promise atomically
   authStatusPromise = (async () => {
@@ -75,7 +68,6 @@ function createAuthStatusPromise(): Promise<AuthStatus> {
       // Clear promise after completion
       authStatusPromise = null;
       fetchInitiatedGlobally = false;
-      log('[createAuthStatusPromise] Promise completed, cleared');
     }
   })();
   
@@ -83,20 +75,13 @@ function createAuthStatusPromise(): Promise<AuthStatus> {
 }
 
 async function fetchAuthStatusOnce(): Promise<AuthStatus> {
-  console.log('[fetchAuthStatusOnce] Called - cachedAuthStatus:', cachedAuthStatus ? (cachedAuthStatus.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null', 'authStatusPromise:', !!authStatusPromise, 'fetchInitiatedGlobally:', fetchInitiatedGlobally);
-  log('[fetchAuthStatusOnce] Called - cachedAuthStatus:', cachedAuthStatus ? (cachedAuthStatus.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null', 'authStatusPromise:', !!authStatusPromise, 'fetchInitiatedGlobally:', fetchInitiatedGlobally);
-
   // Return cached value if available
   if (cachedAuthStatus !== null) {
-    console.log('[fetchAuthStatusOnce] Returning cached auth status');
-    log('[fetchAuthStatusOnce] Returning cached auth status');
     return cachedAuthStatus;
   }
 
   // Return existing promise if fetch is already in progress
   if (authStatusPromise) {
-    console.log('[fetchAuthStatusOnce] Returning existing promise');
-    log('[fetchAuthStatusOnce] Returning existing promise');
     return authStatusPromise;
   }
 
@@ -109,13 +94,9 @@ async function fetchAuthStatusOnce(): Promise<AuthStatus> {
 // Hook to fetch auth status from the web app
 function useAuth() {
   const instanceId = useRef(++hookInstanceCounter).current;
-  console.log(`[useAuth#${instanceId}] Hook called - cachedAuthStatus:`, cachedAuthStatus ? (cachedAuthStatus.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null');
-  log(`[useAuth#${instanceId}] Hook called`);
 
   // Initialize state with cached value if available
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(() => {
-    console.log(`[useAuth#${instanceId}] useState initializer - cachedAuthStatus:`, cachedAuthStatus ? (cachedAuthStatus.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null');
-    log(`[useAuth#${instanceId}] useState initializer - cachedAuthStatus:`, cachedAuthStatus ? (cachedAuthStatus.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null');
     return cachedAuthStatus;
   });
 
@@ -134,14 +115,11 @@ function useAuth() {
   const setAuthStatusSafe = useCallback((newStatus: AuthStatus | null) => {
     // Never set to null if cache exists - always use cache in that case
     if (newStatus === null && cachedAuthStatusRef.current !== null) {
-      console.log(`[useAuth#${instanceId}] Prevented setting state to null (cache exists) - cache:`, cachedAuthStatusRef.current.isAuthenticated ? 'authenticated' : 'unauthenticated');
-      log(`[useAuth#${instanceId}] Prevented setting state to null (cache exists)`);
       setAuthStatus(cachedAuthStatusRef.current);
     } else {
-      console.log(`[useAuth#${instanceId}] Setting authStatus to:`, newStatus ? (newStatus.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null');
       setAuthStatus(newStatus);
     }
-  }, [instanceId]);
+  }, []);
 
   // Sync state with cache whenever cache is updated
   useEffect(() => {
@@ -157,7 +135,6 @@ function useAuth() {
           lastCache.accessToken !== currentCache.accessToken));
 
     if (cacheChanged) {
-      console.log(`[useAuth#${instanceId}] Cache value changed, syncing state - old:`, lastCache ? (lastCache.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null', 'new:', currentCache ? (currentCache.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null');
       lastCachedStatusRef.current = currentCache;
       if (currentCache !== null && authStatus !== currentCache) {
         setAuthStatusSafe(currentCache);
@@ -165,25 +142,12 @@ function useAuth() {
     }
   });
 
-  // Log state changes with direct console.log
-  useEffect(() => {
-    const currentCache = cachedAuthStatus;
-    const effectiveAuthStatus = currentCache ?? authStatus;
-    const isLoading = currentCache === null;
-    console.log(`[useAuth#${instanceId}] State changed - authStatus:`, authStatus ? (authStatus.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null', 'effectiveAuthStatus:', effectiveAuthStatus ? (effectiveAuthStatus.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null', 'isLoading:', isLoading, 'cachedAuthStatus:', currentCache ? (currentCache.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null');
-    log(`[useAuth#${instanceId}] State changed - authStatus:`, authStatus ? (authStatus.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null', 'isLoading:', isLoading, 'cachedAuthStatus:', currentCache ? (currentCache.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null');
-  }, [authStatus, instanceId]);
-
   useEffect(() => {
     // Check current state and cache
     const currentStatus = authStatus ?? cachedAuthStatus;
-    console.log(`[useAuth#${instanceId}] Effect run - authStatus:`, authStatus ? (authStatus.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null', 'cachedAuthStatus:', cachedAuthStatus ? (cachedAuthStatus.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null', 'fetchInitiated:', fetchInitiatedRef.current, 'fetchInitiatedGlobally:', fetchInitiatedGlobally, 'authStatusPromise:', !!authStatusPromise);
-    log(`[useAuth#${instanceId}] Effect run - authStatus:`, authStatus ? (authStatus.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null', 'cachedAuthStatus:', cachedAuthStatus ? (cachedAuthStatus.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null', 'fetchInitiated:', fetchInitiatedRef.current);
 
     // If we already have auth status (from state or cache), update state if needed and skip fetch
     if (currentStatus !== null) {
-      console.log(`[useAuth#${instanceId}] Already have auth status, updating state if needed`);
-      log(`[useAuth#${instanceId}] Already have auth status, updating state if needed`);
       // If we have cached status but state is null, update state
       if (authStatus === null && cachedAuthStatus !== null) {
         setAuthStatusSafe(cachedAuthStatus);
@@ -194,20 +158,13 @@ function useAuth() {
     // If there's already a promise in progress, subscribe to it
     // Check authStatusPromise FIRST as it's the most reliable indicator
     if (authStatusPromise) {
-      console.log(`[useAuth#${instanceId}] Existing promise found, subscribing to it`);
-      log(`[useAuth#${instanceId}] Existing promise found, subscribing to it`);
       let cancelled = false;
       authStatusPromise.then((status) => {
         if (!cancelled) {
-          console.log(`[useAuth#${instanceId}] Existing promise resolved, updating state:`, status.isAuthenticated ? 'authenticated' : 'unauthenticated');
-          log(`[useAuth#${instanceId}] Existing promise resolved, updating state:`, status.isAuthenticated ? 'authenticated' : 'unauthenticated');
           setAuthStatusSafe(status);
         }
-      }).catch((error) => {
-        if (!cancelled) {
-          console.log(`[useAuth#${instanceId}] Existing promise rejected:`, error);
-          log(`[useAuth#${instanceId}] Existing promise rejected:`, error);
-        }
+      }).catch(() => {
+        // Ignore errors
       });
       return () => {
         cancelled = true;
@@ -216,16 +173,11 @@ function useAuth() {
 
     // If we've already initiated a fetch (globally or locally), wait for it
     if (fetchInitiatedRef.current || fetchInitiatedGlobally) {
-      console.log(`[useAuth#${instanceId}] Fetch already initiated (local:`, fetchInitiatedRef.current, 'global:', fetchInitiatedGlobally, '), waiting...');
-      log(`[useAuth#${instanceId}] Fetch already initiated (local:`, fetchInitiatedRef.current, 'global:', fetchInitiatedGlobally, '), waiting...');
       // The promise should be created soon, but we need to wait for it
       // This shouldn't happen if authStatusPromise check above works, but keep as fallback
       return;
     }
 
-    console.log(`[useAuth#${instanceId}] Fetching auth status...`);
-    log(`[useAuth#${instanceId}] Fetching auth status...`);
-    
     // Always call createAuthStatusPromise - it will check internally if promise exists
     // This ensures atomic check-and-set inside the function
     fetchInitiatedRef.current = true;
@@ -235,13 +187,8 @@ function useAuth() {
     let cancelled = false;
     promise.then((status) => {
       if (!cancelled) {
-        console.log(`[useAuth#${instanceId}] Auth status fetched:`, status.isAuthenticated ? 'authenticated' : 'unauthenticated');
-        log(`[useAuth#${instanceId}] Auth status fetched:`, status.isAuthenticated ? 'authenticated' : 'unauthenticated');
         // Set state immediately - this will trigger a re-render and ConvexProviderWithAuth will re-call useAuth
         setAuthStatusSafe(status);
-      } else {
-        console.log(`[useAuth#${instanceId}] Component unmounted, ignoring auth status`);
-        log(`[useAuth#${instanceId}] Component unmounted, ignoring auth status`);
       }
     });
 
@@ -255,11 +202,9 @@ function useAuth() {
   // This prevents ConvexProviderWithAuth from re-running effects when state updates
   const fetchAccessToken = useCallback(
     async ({ forceRefreshToken }: { forceRefreshToken?: boolean } = {}): Promise<string | null> => {
-      console.log(`[useAuth#${instanceId}] fetchAccessToken called - forceRefreshToken:`, forceRefreshToken);
       // Always read from cache - this is the source of truth
       const currentCache = cachedAuthStatus;
       if (!currentCache?.isAuthenticated || !currentCache.accessToken) {
-        console.log(`[useAuth#${instanceId}] fetchAccessToken - no cache or token, returning null`);
         return null;
       }
 
@@ -267,24 +212,18 @@ function useAuth() {
         // Throttle token refreshes to prevent excessive API calls
         const now = Date.now();
         if (now - lastTokenFetchTime < TOKEN_REFRESH_COOLDOWN) {
-          console.log(`[useAuth#${instanceId}] fetchAccessToken throttled, returning cached token`);
-          log('[useAuth] fetchAccessToken throttled, returning cached token');
           return currentCache.accessToken;
         }
 
-        console.log(`[useAuth#${instanceId}] fetchAccessToken called with forceRefreshToken=true`);
-        log('[useAuth] fetchAccessToken called with forceRefreshToken=true');
         lastTokenFetchTime = now;
 
         // If there's already a promise in progress, wait for it instead of making a new request
         if (authStatusPromise) {
-          console.log(`[useAuth#${instanceId}] fetchAccessToken - promise already in progress, waiting for it`);
           const status = await authStatusPromise;
           return status.accessToken;
         }
 
         // Otherwise, use the shared fetch mechanism
-        console.log(`[useAuth#${instanceId}] fetchAccessToken - creating new promise via fetchAuthStatusOnce`);
         const status = await fetchAuthStatusOnce();
         return status.accessToken;
       }
@@ -301,8 +240,6 @@ function useAuth() {
   const isAuthenticated = currentCache?.isAuthenticated ?? false;
   const isLoading = currentCache === null;
 
-  console.log(`[useAuth#${instanceId}] Computing return value - isLoading:`, isLoading, 'isAuthenticated:', isAuthenticated, 'cache:', currentCache ? (currentCache.isAuthenticated ? 'authenticated' : 'unauthenticated') : 'null');
-
   // Return new object each render to ensure ConvexProviderWithAuth sees updates
   // fetchAccessToken is already memoized with useCallback
   return {
@@ -318,16 +255,8 @@ export function ConvexClientProvider({ children }: { children: ReactNode }) {
     if (!convexUrl) {
       throw new Error('VITE_CONVEX_URL is not set');
     }
-    log('[ConvexClientProvider] Creating new ConvexReactClient');
     return new ConvexReactClient(convexUrl);
   });
-
-  useEffect(() => {
-    log('[ConvexClientProvider] Component mounted');
-    return () => {
-      log('[ConvexClientProvider] Component unmounting');
-    };
-  }, []);
 
   return (
     <ConvexProviderWithAuth client={convex} useAuth={useAuth}>

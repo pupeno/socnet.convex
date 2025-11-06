@@ -18,11 +18,6 @@ const Popup: React.FC = () => {
   const auth = useConvexAuth();
   const { isLoading, isAuthenticated } = auth;
 
-  // Debug logging - log the entire auth object to see what's happening
-  React.useEffect(() => {
-    console.log('[Popup] Render - isLoading:', isLoading, 'isAuthenticated:', isAuthenticated, 'full auth object:', auth);
-  }, [isLoading, isAuthenticated, auth]);
-
   return (
     <div className="p-5 text-center">
       <h1 className="text-2xl mb-3 text-gray-800">Hello World!</h1>

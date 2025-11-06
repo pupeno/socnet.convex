@@ -4,7 +4,7 @@
 // Runs in the background and handles extension lifecycle events
 
 chrome.runtime.onInstalled.addListener(() => {
-  console.log('Extension installed');
+  // Extension installed
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -52,6 +52,5 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true; // Indicates we will send a response asynchronously
   }
   
-  console.log('Message received:', message);
   sendResponse({ success: true });
 });
