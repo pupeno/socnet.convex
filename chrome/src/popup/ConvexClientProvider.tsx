@@ -4,7 +4,7 @@ import { ConvexProviderWithAuth } from 'convex/react';
 
 const WEB_APP_URL = import.meta.env.VITE_WEB_APP_URL;
 if (!WEB_APP_URL) {
-  throw new Error('VITE_WEB_APP_URL is not set');
+  throw new Error('VITE_WEB_APP_URL environment variable is missing.');
 }
 
 interface AuthStatus {
