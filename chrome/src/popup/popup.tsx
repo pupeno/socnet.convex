@@ -14,14 +14,20 @@ const Popup: React.FC = () => {
   const openWebApp = (path: string) => {
     chrome.tabs.create({ url: `${WEB_APP_URL}${path}` });
   };
-  
-  const { isLoading } = useConvexAuth();
+
+  const auth = useConvexAuth();
+  const { isLoading, isAuthenticated } = auth;
+
+  // Debug logging - log the entire auth object to see what's happening
+  React.useEffect(() => {
+    console.log('[Popup] Render - isLoading:', isLoading, 'isAuthenticated:', isAuthenticated, 'full auth object:', auth);
+  }, [isLoading, isAuthenticated, auth]);
 
   return (
     <div className="p-5 text-center">
       <h1 className="text-2xl mb-3 text-gray-800">Hello World!</h1>
       <p className="text-sm text-gray-600 mb-2">Welcome to your Chrome Extension</p>
-      
+
       {isLoading ? (
         <div className="mt-4">
           <p className="text-sm text-gray-600">Loading...</p>
@@ -31,7 +37,7 @@ const Popup: React.FC = () => {
           <Authenticated>
             <AuthenticatedContent />
           </Authenticated>
-          
+
           <Unauthenticated>
             <SignInForm onSignIn={() => openWebApp('/sign-in')} onSignUp={() => openWebApp('/sign-up')} />
           </Unauthenticated>
@@ -48,7 +54,7 @@ const AuthenticatedContent: React.FC = () => {
   return (
     <>
       <p className="text-sm text-gray-600 mb-2">Built with TypeScript + React</p>
-      
+
       <div className="mt-4 p-3 bg-gray-100 rounded">
         <h2 className="text-lg font-semibold mb-2">Convex Connection Test</h2>
         {data === undefined ? (
