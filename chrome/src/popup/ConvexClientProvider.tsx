@@ -11,6 +11,7 @@ interface AuthStatus {
 interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
+  user: { id: string; email: string } | null;
   fetchAccessToken: (options?: { forceRefreshToken?: boolean }) => Promise<string | null>;
 }
 
@@ -154,13 +155,14 @@ function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthContextValue = {
     isLoading: authStatus === null,
     isAuthenticated: authStatus?.isAuthenticated ?? false,
+    user: authStatus?.user ?? null,
     fetchAccessToken,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-function useAuth(): AuthContextValue {
+export function useAuth(): AuthContextValue {
   const context = useContext(AuthContext);
   if (!context) {
     throw new Error('useAuth must be used within AuthProvider');
