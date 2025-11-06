@@ -19,7 +19,8 @@
     "dev:chrome": "vite build --watch --mode development --config chrome/vite.config.ts",
     "predev": "convex dev --until-success && convex dashboard",
     "build": "next build",
-    "build:chrome": "vite build --config chrome/vite.config.ts",
+    "build:chrome:dev": "vite build --mode development --config chrome/vite.config.ts",
+    "build:chrome:prod": "vite build --mode production --config chrome/vite.config.ts",
     "start": "next start",
     "lint": "next lint",
     "format": "prettier --write ."
