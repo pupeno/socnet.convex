@@ -8,12 +8,6 @@ interface AuthStatus {
   accessToken: string | null;
 }
 
-interface ChromeMessageResponse {
-  success: boolean;
-  data?: AuthStatus;
-  error?: string;
-}
-
 interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
@@ -49,14 +43,19 @@ function fetchAuthStatus(): Promise<AuthStatus> {
       throw new Error('VITE_WEB_APP_URL environment variable is missing.');
     }
     try {
-      const response = (await chrome.runtime.sendMessage({
-        type: 'FETCH_AUTH_STATUS',
-        url: `${import.meta.env.VITE_WEB_APP_URL}/api/auth-status`,
-      })) as ChromeMessageResponse | undefined;
+      const response = await fetch(`${import.meta.env.VITE_WEB_APP_URL}/api/auth-status`, {
+        method: 'GET',
+        credentials: 'include', // Include cookies automatically
+      });
 
       let result: AuthStatus;
-      if (response?.success && response.data) {
-        result = response.data;
+      if (response.ok) {
+        const data = await response.json();
+        result = {
+          isAuthenticated: data.isAuthenticated ?? false,
+          user: data.user ?? null,
+          accessToken: data.accessToken ?? null,
+        };
       } else {
         result = {
           isAuthenticated: false,
