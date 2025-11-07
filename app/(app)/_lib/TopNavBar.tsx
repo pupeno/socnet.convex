@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/li
 import { Button, buttonVariants } from "@/lib/ui/button";
 import { Menu, MoonIcon, SunIcon, SunMoonIcon } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,10 +22,13 @@ interface RouteProps {
   label: string;
 }
 
-const routes: RouteProps[] = [{ href: "/about", label: "About" }];
+const routes: RouteProps[] = [{ href: "/channels", label: "Channels" }];
 
 export const TopNavBar = () => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
+  const { user } = useAuth();
+  const isAuthenticated = !!user;
+
   return (
     <header className="sticky top-0 z-40 w-full border-b backdrop-blur bg-background/60">
       <div className="container mx-auto max-w-7xl h-14 px-4 flex items-center justify-between">
@@ -41,6 +45,11 @@ export const TopNavBar = () => {
               </Link>
             ))}
             <ThemeSwitcher />
+            {!isAuthenticated && (
+              <Link href="/sign-in" className={`text-[17px] ${buttonVariants({ variant: "default" })}`}>
+                Sign in
+              </Link>
+            )}
           </nav>
 
           {/* Mobile navigation */}
@@ -55,6 +64,14 @@ export const TopNavBar = () => {
                 <SheetTitle className="font-bold text-xl">{SITE_NAME}</SheetTitle>
               </SheetHeader>
               <nav className="flex flex-col gap-2 mt-4">
+                {!isAuthenticated && (
+                  <Link
+                    href="/sign-in"
+                    onClick={() => setIsOpen(false)}
+                    className={`self-start ml-4 ${buttonVariants({ variant: "default" })}`}>
+                    Sign in
+                  </Link>
+                )}
                 {routes.map(({ href, label }: RouteProps) => (
                   <Link
                     key={label}
