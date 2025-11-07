@@ -5,7 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/lib/ui/sheet";
 import { Button } from "@/lib/ui/button";
-import { Menu, MoonIcon, SunIcon, SunMoonIcon, LogIn, UserPlus } from "lucide-react";
+import { Menu, MoonIcon, SunIcon, SunMoonIcon, LogIn, UserPlus, LogOut } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import {
@@ -14,7 +14,11 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
 } from "@/lib/ui/dropdown-menu";
+import { Avatar, AvatarFallback } from "@/lib/ui/avatar";
 import { SITE_NAME } from "@/lib/constants";
 
 interface RouteProps {
@@ -26,7 +30,7 @@ const routes: RouteProps[] = [{ href: "/channels", label: "Channels" }];
 
 export const TopNavBar = () => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const isAuthenticated = !!user;
 
   return (
@@ -45,6 +49,9 @@ export const TopNavBar = () => {
               </Button>
             ))}
             <ThemeSwitcher />
+            {isAuthenticated && (
+              <UserMenu user={user} onSignOut={signOut} />
+            )}
             {!isAuthenticated && (
               <>
                 <Button variant="default" className="text-md gap-2" asChild>
@@ -97,6 +104,47 @@ export const TopNavBar = () => {
                   </Button>
                 ))}
                 <ThemeSwitcher mobile />
+                {isAuthenticated && (
+                  <div className="w-full pt-4 mt-4 border-t">
+                    <div className="flex items-center gap-3 mb-3">
+                      <Avatar className="size-8">
+                        <AvatarFallback className="bg-primary text-primary-foreground text-sm">
+                          {(() => {
+                            if (user.firstName && user.lastName) {
+                              return `${user.firstName[0]}${user.lastName[0]}`.toUpperCase();
+                            }
+                            if (user.firstName) {
+                              return user.firstName[0].toUpperCase();
+                            }
+                            if (user.email) {
+                              return user.email[0].toUpperCase();
+                            }
+                            return "?";
+                          })()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex flex-col">
+                        {user.firstName && (
+                          <span className="text-sm font-medium">
+                            {user.firstName}{user.lastName ? ` ${user.lastName}` : ""}
+                          </span>
+                        )}
+                        <span className="text-xs text-muted-foreground">{user.email}</span>
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive hover:bg-destructive/10 dark:hover:bg-destructive/10"
+                      onClick={() => {
+                        signOut();
+                        setIsOpen(false);
+                      }}
+                    >
+                      <LogOut className="size-4" />
+                      Sign out
+                    </Button>
+                  </div>
+                )}
               </nav>
             </SheetContent>
           </Sheet>
@@ -105,6 +153,51 @@ export const TopNavBar = () => {
     </header>
   );
 };
+
+function UserMenu({ user, onSignOut }: { user: NonNullable<ReturnType<typeof useAuth>["user"]>; onSignOut: () => void }) {
+  const getInitials = () => {
+    if (user.firstName && user.lastName) {
+      return `${user.firstName[0]}${user.lastName[0]}`.toUpperCase();
+    }
+    if (user.firstName) {
+      return user.firstName[0].toUpperCase();
+    }
+    if (user.email) {
+      return user.email[0].toUpperCase();
+    }
+    return "?";
+  };
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button className="rounded-full focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2">
+          <Avatar className="size-8">
+            <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+              {getInitials()}
+            </AvatarFallback>
+          </Avatar>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel>
+          <div className="flex flex-col space-y-1">
+            {(user.firstName || user.lastName) && (
+              <p className="text-sm font-medium leading-none">{user.firstName} {user.lastName}</p>
+            )}
+            {user.email && (
+              <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
+            )}
+          </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onClick={onSignOut} className="cursor-pointer">
+          <LogOut className="size-4" /> Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 export function ThemeSwitcher({ mobile = false }: { mobile?: boolean }) {
   const { setTheme, theme } = useTheme();
