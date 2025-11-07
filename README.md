@@ -109,6 +109,17 @@ This app uses WorkOS AuthKit for authentication. Key features:
 - **Middleware protection**: Routes are protected using Next.js middleware
 - **Client and server hooks**: `useAuth()` for client components, `withAuth()` for server components
 
+## Browser Testing with Test Credentials
+
+For automated browser testing, create a `.test-credentials.json` file in the project root:
+
+```json
+{
+  "email": "your-test-email@example.com",
+  "password": "your-test-password"
+}
+```
+
 ## Learn more
 
 To learn more about developing your project with Convex, check out:
