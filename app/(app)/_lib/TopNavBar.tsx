@@ -4,7 +4,7 @@ import * as React from "react";
 import { useState } from "react";
 import Link from "next/link";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/lib/ui/sheet";
-import { Button, buttonVariants } from "@/lib/ui/button";
+import { Button } from "@/lib/ui/button";
 import { Menu, MoonIcon, SunIcon, SunMoonIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAuth } from "@workos-inc/authkit-nextjs/components";
@@ -40,15 +40,15 @@ export const TopNavBar = () => {
           {/* Desktop navigation */}
           <nav className="hidden md:flex gap-2 items-center">
             {routes.map(({ href, label }: RouteProps) => (
-              <Link href={href} key={label} className={`text-[17px] ${buttonVariants({ variant: "ghost" })}`}>
-                {label}
-              </Link>
+              <Button key={label} variant="ghost" className="text-md" asChild>
+                <Link href={href}>{label}</Link>
+              </Button>
             ))}
             <ThemeSwitcher />
             {!isAuthenticated && (
-              <Link href="/sign-in" className={`text-[17px] ${buttonVariants({ variant: "default" })}`}>
-                Sign in
-              </Link>
+              <Button variant="default" className="text-md" asChild>
+                <Link href="/sign-in">Sign in</Link>
+              </Button>
             )}
           </nav>
 
@@ -63,23 +63,16 @@ export const TopNavBar = () => {
               <SheetHeader>
                 <SheetTitle className="font-bold text-xl">{SITE_NAME}</SheetTitle>
               </SheetHeader>
-              <nav className="flex flex-col gap-2 mt-4">
+              <nav className="flex flex-col place-items-start gap-2 mt-4 ml-4">
                 {!isAuthenticated && (
-                  <Link
-                    href="/sign-in"
-                    onClick={() => setIsOpen(false)}
-                    className={`self-start ml-4 ${buttonVariants({ variant: "default" })}`}>
-                    Sign in
-                  </Link>
+                  <Button variant="ghost" asChild onClick={() => setIsOpen(false)}>
+                    <Link href="/sign-in">Sign in</Link>
+                  </Button>
                 )}
                 {routes.map(({ href, label }: RouteProps) => (
-                  <Link
-                    key={label}
-                    href={href}
-                    onClick={() => setIsOpen(false)}
-                    className={`w-full justify-start ${buttonVariants({ variant: "ghost" })}`}>
-                    {label}
-                  </Link>
+                  <Button key={label} variant="ghost" asChild className="" onClick={() => setIsOpen(false)}>
+                    <Link href={href}>{label}</Link>
+                  </Button>
                 ))}
                 <ThemeSwitcher mobile />
               </nav>
@@ -104,7 +97,7 @@ export function ThemeSwitcher({ mobile = false }: { mobile?: boolean }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         {mobile ? (
-          <Button variant="ghost" className="w-full justify-start gap-2">
+          <Button variant="ghost" className="gap-2">
             <SunMoonIcon className="size-4" />
             <span>Theme: {label}</span>
           </Button>
