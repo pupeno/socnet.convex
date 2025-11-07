@@ -1,0 +1,39 @@
+---
+description: Guidelines for UI component usage - always use shadcn/ui components instead of AI-generated components
+globs: **/*.tsx,**/*.ts,**/*.jsx,**/*.js
+---
+
+# UI Component Guidelines
+
+## Component Installation
+
+- **ALWAYS** install UI components using shadcn/ui CLI, never generate them with AI
+- When a new UI component is needed, use the shadcn CLI command: `npx shadcn@latest add [component-name]`
+- Available components can be found at: https://ui.shadcn.com/docs/components
+- Components will be automatically installed to `lib/ui/` directory based on the project's `components.json` configuration
+
+## Component Usage
+
+- Import components from `@/lib/ui/[component-name]` (e.g., `@/lib/ui/button`, `@/lib/ui/avatar`)
+- Do NOT create custom implementations of common UI components that are available in shadcn/ui
+- If a component doesn't exist in shadcn/ui, first check if there's a similar component that can be customized
+- Only create custom components if absolutely necessary and no shadcn alternative exists
+
+## Examples
+
+### ✅ Correct: Installing a component with shadcn
+```bash
+npx shadcn@latest add dialog
+```
+
+### ❌ Incorrect: Generating a component with AI
+Do not ask AI to generate component code for common UI elements like buttons, dialogs, dropdowns, etc.
+
+### ✅ Correct: Using installed shadcn components
+```typescript
+import { Button } from "@/lib/ui/button";
+import { Dialog, DialogContent, DialogTrigger } from "@/lib/ui/dialog";
+```
+
+### ❌ Incorrect: Creating custom implementations
+Do not create custom button, dialog, or other common component implementations when shadcn alternatives exist.
