@@ -5,7 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/lib/ui/sheet";
 import { Button } from "@/lib/ui/button";
-import { Menu, MoonIcon, SunIcon, SunMoonIcon } from "lucide-react";
+import { Menu, MoonIcon, SunIcon, SunMoonIcon, LogIn, UserPlus } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import {
@@ -47,11 +47,17 @@ export const TopNavBar = () => {
             <ThemeSwitcher />
             {!isAuthenticated && (
               <>
-                <Button variant="default" className="text-md" asChild>
-                  <a href="/sign-in">Sign in</a>
+                <Button variant="default" className="text-md gap-2" asChild>
+                  <a href="/sign-in">
+                    <LogIn className="size-4" />
+                    Sign in
+                  </a>
                 </Button>
-                <Button variant="default" className="text-md" asChild>
-                  <a href="/sign-up">Sign up</a>
+                <Button variant="default" className="text-md gap-2" asChild>
+                  <a href="/sign-up">
+                    <UserPlus className="size-4" />
+                    Sign up
+                  </a>
                 </Button>
               </>
             )}
@@ -71,11 +77,17 @@ export const TopNavBar = () => {
               <nav className="flex flex-col place-items-start gap-2 mt-4 ml-4">
                 {!isAuthenticated && (
                   <>
-                    <Button variant="ghost" asChild onClick={() => setIsOpen(false)}>
-                      <a href="/sign-in">Sign in</a>
+                    <Button variant="ghost" className="gap-2" asChild onClick={() => setIsOpen(false)}>
+                      <a href="/sign-in">
+                        <LogIn className="size-4" />
+                        Sign in
+                      </a>
                     </Button>
-                    <Button variant="ghost" asChild onClick={() => setIsOpen(false)}>
-                      <a href="/sign-up">Sign up</a>
+                    <Button variant="ghost" className="gap-2" asChild onClick={() => setIsOpen(false)}>
+                      <a href="/sign-up">
+                        <UserPlus className="size-4" />
+                        Sign up
+                      </a>
                     </Button>
                   </>
                 )}
