@@ -46,9 +46,14 @@ export const TopNavBar = () => {
             ))}
             <ThemeSwitcher />
             {!isAuthenticated && (
-              <Button variant="default" className="text-md" asChild>
-                <Link href="/sign-in">Sign in</Link>
-              </Button>
+              <>
+                <Button variant="default" className="text-md" asChild>
+                  <a href="/sign-in">Sign in</a>
+                </Button>
+                <Button variant="default" className="text-md" asChild>
+                  <a href="/sign-up">Sign up</a>
+                </Button>
+              </>
             )}
           </nav>
 
@@ -65,9 +70,14 @@ export const TopNavBar = () => {
               </SheetHeader>
               <nav className="flex flex-col place-items-start gap-2 mt-4 ml-4">
                 {!isAuthenticated && (
-                  <Button variant="ghost" asChild onClick={() => setIsOpen(false)}>
-                    <Link href="/sign-in">Sign in</Link>
-                  </Button>
+                  <>
+                    <Button variant="ghost" asChild onClick={() => setIsOpen(false)}>
+                      <a href="/sign-in">Sign in</a>
+                    </Button>
+                    <Button variant="ghost" asChild onClick={() => setIsOpen(false)}>
+                      <a href="/sign-up">Sign up</a>
+                    </Button>
+                  </>
                 )}
                 {routes.map(({ href, label }: RouteProps) => (
                   <Button key={label} variant="ghost" asChild className="" onClick={() => setIsOpen(false)}>
