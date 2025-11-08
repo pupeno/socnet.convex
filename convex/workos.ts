@@ -46,3 +46,10 @@ export const getOrCreateUserOrganization = internalAction({
   },
 });
 
+/**
+ * Extract WorkOS organization ID from the authenticated user's identity.
+ * Returns null if user is not authenticated or if no organization ID is found.
+ */
+export function getWorkosOrgId(identity: any): string | null {
+  return identity?.org_id ?? null;
+}
