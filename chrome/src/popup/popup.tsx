@@ -2,8 +2,9 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import './popup.css';
 import { ConvexClientProvider } from './ConvexClientProvider';
-import { Authenticated, Unauthenticated, useConvexAuth } from 'convex/react';
+import { Authenticated, Unauthenticated, useConvexAuth, useQuery } from 'convex/react';
 import { useAuth } from './ConvexClientProvider';
+import { api } from '../../../convex/_generated/api';
 
 const WEB_APP_URL = import.meta.env.VITE_WEB_APP_URL;
 if (!WEB_APP_URL) {
@@ -44,6 +45,7 @@ const Popup: React.FC = () => {
 
 const AuthenticatedContent: React.FC = () => {
   const { user } = useAuth();
+  const channels = useQuery(api.channels.list);
   const [isRunning, setIsRunning] = React.useState(false);
   const [nextAction, setNextAction] = React.useState<string | null>(null);
   const [countdown, setCountdown] = React.useState(0);
@@ -102,6 +104,18 @@ const AuthenticatedContent: React.FC = () => {
     });
   };
 
+  const getProfileUrl = (platform: 'threads' | 'bluesky', handle: string): string => {
+    if (platform === 'threads') {
+      return `https://www.threads.net/@${handle}`;
+    } else {
+      return `https://bsky.app/profile/${handle}`;
+    }
+  };
+
+  const openChannel = (platform: 'threads' | 'bluesky', handle: string) => {
+    chrome.tabs.create({ url: getProfileUrl(platform, handle) });
+  };
+
   return (
     <>
       <p className="text-sm text-gray-600 mb-2">Built with TypeScript + React</p>
@@ -113,6 +127,33 @@ const AuthenticatedContent: React.FC = () => {
           </p>
         </div>
       )}
+
+      {/* Channels List */}
+      <div className="mt-4">
+        <h2 className="text-lg font-semibold text-gray-800 mb-2">Channels</h2>
+        {channels === undefined ? (
+          <p className="text-sm text-gray-600">Loading channels...</p>
+        ) : channels.length === 0 ? (
+          <p className="text-sm text-gray-600">No channels found. Add channels in the web app.</p>
+        ) : (
+          <div className="space-y-2 max-h-48 overflow-y-auto">
+            {channels.map((channel) => (
+              <div
+                key={channel._id}
+                onClick={() => openChannel(channel.platform, channel.handle)}
+                className="p-2 bg-gray-50 rounded border border-gray-200 hover:bg-gray-100 cursor-pointer transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold uppercase text-gray-500">
+                    {channel.platform === 'threads' ? 'Threads' : 'Bluesky'}
+                  </span>
+                  <span className="text-sm text-gray-700">@{channel.handle}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {isRunning && nextAction && (
         <div className="mt-4 p-3 bg-blue-50 rounded border border-blue-200">
