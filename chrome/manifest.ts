@@ -18,8 +18,8 @@ export default function createManifest(mode: string) {
     name: 'SocNet Extension',
     version: '1.0.0',
     description: 'A Chrome extension built with TypeScript and React',
-    permissions: ['storage', 'activeTab', 'tabs', 'cookies'],
-    host_permissions: [`${webAppUrl}/*`],
+    permissions: ['storage', 'activeTab', 'tabs', 'cookies', 'scripting'],
+    host_permissions: [`${webAppUrl}/*`, 'https://www.threads.com/*'],
     action: {
       default_popup: 'src/popup/popup.html',
       default_icon: {

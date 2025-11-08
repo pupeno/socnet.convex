@@ -106,7 +106,7 @@ const AuthenticatedContent: React.FC = () => {
 
   const getProfileUrl = (platform: 'threads', handle: string): string => {
     if (platform === 'threads') {
-      return `https://www.threads.net/@${handle}`;
+      return `https://www.threads.com/@${handle}`;
     } else {
       throw new Error(`Unsupported platform: ${platform} for ${handle}`);
     }

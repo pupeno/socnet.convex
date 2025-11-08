@@ -2,16 +2,7 @@
 import { ConvexHttpClient } from 'convex/browser';
 import { api } from '../../../convex/_generated/api';
 
-let navigationInterval: number | null = null;
-let countdownInterval: number | null = null;
 let isRunning = false;
-let nextNavigationTime: number | null = null;
-let nextSiteIndex: number = 0;
-let trackedTabId: number | null = null;
-let channelUrls: string[] = [];
-let channelNames: Map<string, string> = new Map(); // Map URL to display name
-
-const DELAY_MS = 10000; // 10 seconds
 
 
 interface AuthStatus {
@@ -68,201 +59,167 @@ async function fetchChannels(): Promise<Channel[]> {
   return channels as Channel[];
 }
 
-function getProfileUrl(platform: 'threads', handle: string): string {
-  if (platform === 'threads') {
-    return `https://www.threads.net/@${handle}`;
-  } else {
-    throw new Error(`Unsupported platform: ${platform} for ${handle}`);
+
+
+async function detectUsernameFromThreadsTab(tabId: number): Promise<string | null> {
+  try {
+    // Inject detection script into the Threads.com tab
+    const results = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => {
+        // Inline detection function
+        try {
+          // First check if user is logged in - look for login button
+          const loginButtons = Array.from(document.querySelectorAll('a, button')).filter(
+            el => el.textContent?.toLowerCase().includes('log in') ||
+              el.getAttribute('href')?.includes('/login')
+          );
+          if (loginButtons.length > 0) {
+            return null; // User is not logged in
+          }
+
+          // Only look for profile links in navigation/sidebar, NOT in post content
+          // The logged-in user's profile is typically in nav, aside, or header elements
+          const navSelectors = [
+            'nav a[href*="/@"]',
+            'aside a[href*="/@"]',
+            'header a[href*="/@"]',
+            '[role="navigation"] a[href*="/@"]'
+          ];
+
+          for (const selector of navSelectors) {
+            const links = document.querySelectorAll(selector);
+            for (const link of links) {
+              // Skip if this link is inside a post/article/feed content area
+              const isInPost = link.closest('article, [role="article"], [data-testid*="post"], [class*="post"]');
+              if (isInPost) continue;
+
+              const href = link.getAttribute('href');
+              if (href) {
+                const match = href.match(/\/@([^/?]+)/);
+                if (match && match[1]) {
+                  // Verify this looks like a profile link (not a post link)
+                  // Profile links typically don't have /post/ in them
+                  if (!href.includes('/post/')) {
+                    return match[1];
+                  }
+                }
+              }
+            }
+          }
+
+          // Try to find username in page URL if on own profile page
+          // But only if we're on a profile page (not feed or post)
+          const urlMatch = window.location.pathname.match(/\/@([^/?]+)/);
+          if (urlMatch && urlMatch[1] &&
+            !window.location.pathname.includes('/post/') &&
+            window.location.pathname.split('/').length <= 3) {
+            // Check if this profile page shows "Edit profile" or similar logged-in indicators
+            const editProfileButton = Array.from(document.querySelectorAll('button, a')).find(
+              el => el.textContent?.toLowerCase().includes('edit profile') ||
+                el.getAttribute('href')?.includes('/edit')
+            );
+            if (editProfileButton) {
+              return urlMatch[1];
+            }
+          }
+
+          return null;
+        } catch (error) {
+          console.error('[Threads Detector] Error detecting username:', error);
+          return null;
+        }
+      },
+    });
+
+    if (results && results[0]?.result) {
+      return results[0].result as string;
+    }
+    return null;
+  } catch (error) {
+    console.error('[Background] Error injecting detection script:', error);
+    return null;
   }
 }
 
-function getSiteName(url: string): string {
-  const name = channelNames.get(url);
-  if (name) return name;
+async function startDetectionProcess() {
+  if (isRunning) return;
 
-  // Fallback parsing
-  if (url.includes('threads.net')) {
-    const match = url.match(/@([^/]+)/);
-    return match ? `threads.net/@${match[1]}` : 'threads.net';
-  }
-  return url;
-}
+  isRunning = true;
 
-async function loadChannels(): Promise<boolean> {
+  // Fetch channels from server
   const channels = await fetchChannels();
 
   if (channels.length === 0) {
-    if (channelUrls.length > 0) {
-      console.warn('[Background] All channels were removed, stopping navigation');
-      if (isRunning) {
-        stopNavigationProcess();
-      }
-    }
-    channelUrls = [];
-    channelNames.clear();
-    return false;
-  }
-
-  const newChannelUrls = channels.map(channel => getProfileUrl(channel.platform, channel.handle));
-  const newChannelNames = new Map<string, string>();
-  channels.forEach(channel => {
-    const url = getProfileUrl(channel.platform, channel.handle);
-    newChannelNames.set(url, `Threads @${channel.handle}`);
-  });
-
-  channelUrls = newChannelUrls;
-  channelNames = newChannelNames;
-
-  return true;
-}
-
-async function updateNavigationState() {
-  if (!isRunning || nextNavigationTime === null || channelUrls.length === 0) return;
-
-  const now = Date.now();
-  const timeRemaining = Math.max(0, nextNavigationTime - now);
-  const nextUrl = channelUrls[nextSiteIndex];
-
-  await chrome.storage.local.set({
-    navigationState: {
-      nextAction: `Visit ${getSiteName(nextUrl)}`,
-      countdown: Math.ceil(timeRemaining / 1000),
-      isRunning: true,
-    },
-  });
-}
-
-async function clearNavigationState() {
-  await chrome.storage.local.set({
-    navigationState: {
-      nextAction: null,
-      countdown: 0,
-      isRunning: false,
-    },
-  });
-}
-
-async function navigateToSite(url: string) {
-  if (trackedTabId === null) {
-    throw new Error(`No tracked tab to navigate to ${url}`);
-    stopNavigationProcess();
+    console.log('[Background] No channels found');
+    isRunning = false;
     return;
   }
 
-  // Check if tab still exists
-  const tab = await chrome.tabs.get(trackedTabId);
-  if (!tab) {
-    throw new Error(`Tracked tab ${trackedTabId} no longer exists`);
-    stopNavigationProcess();
-    return;
-  }
-
-  // Navigate the tracked tab without making it active
-  await chrome.tabs.update(trackedTabId, { url, active: false });
-}
-
-function startCountdownInterval() {
-  // Clear any existing countdown interval
-  if (countdownInterval !== null) {
-    clearInterval(countdownInterval);
-  }
-
-  // Start a single interval that updates based on wall clock time
-  countdownInterval = setInterval(async () => {
-    if (!isRunning || nextNavigationTime === null) {
-      if (countdownInterval !== null) {
-        clearInterval(countdownInterval as unknown as number);
-        countdownInterval = null;
-      }
-      return;
-    }
-    await updateNavigationState();
-  }, 1000) as unknown as number;
-}
-
-
-async function startNavigationProcess() {
-  if (isRunning) return;
-
-  await loadChannels();
-
-  // Get the current active tab and store its ID
+  // Get the current active tab
   const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!activeTab?.id) {
-    throw new Error('No active tab found to track');
+    console.error('[Background] No active tab found');
+    isRunning = false;
+    return;
   }
-  trackedTabId = activeTab.id;
 
-  isRunning = true;
-  nextSiteIndex = 0;
+  // Navigate current tab to Threads.com homepage
+  await chrome.tabs.update(activeTab.id, { url: 'https://www.threads.com' });
 
-  const navigateNext = async () => {
-    if (!isRunning || trackedTabId === null) return;
+  // Wait for page to load (including any redirects)
+  await new Promise<void>((resolve) => {
+    let resolved = false;
+    const listener = (tabId: number, changeInfo: chrome.tabs.TabChangeInfo) => {
+      if (tabId === activeTab.id && changeInfo.status === 'complete' && !resolved) {
+        resolved = true;
+        chrome.tabs.onUpdated.removeListener(listener);
+        // Give a small delay after page load to ensure redirects complete
+        setTimeout(() => resolve(), 1000);
+      }
+    };
+    chrome.tabs.onUpdated.addListener(listener);
+    // Timeout after 10 seconds
+    setTimeout(() => {
+      if (!resolved) {
+        resolved = true;
+        chrome.tabs.onUpdated.removeListener(listener);
+        resolve();
+      }
+    }, 10000);
+  });
 
-    await loadChannels(); // true = show changes
+  // Detect username from the current tab
+  const detectedUsername = await detectUsernameFromThreadsTab(activeTab.id);
 
-    // Ensure nextSiteIndex is valid
-    if (nextSiteIndex >= channelUrls.length) {
-      nextSiteIndex = 0;
+  if (detectedUsername) {
+    // Match against channels
+    const matchedChannel = channels.find(
+      (channel) => channel.handle.toLowerCase() === detectedUsername.toLowerCase()
+    );
+
+    if (matchedChannel) {
+      console.log(`[Background] SUCCESS: Detected username "${detectedUsername}" matches channel "${matchedChannel.handle}"`);
+    } else {
+      console.log(`[Background] Detected username "${detectedUsername}" but no matching channel found`);
     }
+  } else {
+    console.log('[Background] Could not detect Threads username (user may not be logged in)');
+  }
 
-    const url = channelUrls[nextSiteIndex];
-    await navigateToSite(url);
-
-    // Check if process was stopped (e.g., tab was closed)
-    if (!isRunning || trackedTabId === null) return;
-
-    // Move to next site
-    nextSiteIndex = (nextSiteIndex + 1) % channelUrls.length;
-
-    // Set the wall clock time for the next navigation
-    nextNavigationTime = Date.now() + DELAY_MS;
-
-    // Update state immediately
-    await updateNavigationState();
-
-    // Start countdown interval if not already running
-    if (countdownInterval === null) {
-      startCountdownInterval();
-    }
-
-    if (isRunning && trackedTabId !== null) {
-      navigationInterval = setTimeout(navigateNext, DELAY_MS) as unknown as number;
-    }
-  };
-
-  // Start immediately
-  await navigateNext();
-}
-
-function stopNavigationProcess() {
   isRunning = false;
-  trackedTabId = null;
-  nextNavigationTime = null;
-  if (navigationInterval !== null) {
-    clearTimeout(navigationInterval);
-    navigationInterval = null;
-  }
-  if (countdownInterval !== null) {
-    clearInterval(countdownInterval);
-    countdownInterval = null;
-  }
-  clearNavigationState();
 }
 
-// Listen for tab close events
-chrome.tabs.onRemoved.addListener((tabId) => {
-  if (trackedTabId === tabId && isRunning) {
-    stopNavigationProcess();
-  }
-});
+function stopDetectionProcess() {
+  isRunning = false;
+}
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'start') {
-    startNavigationProcess();
+    startDetectionProcess();
     sendResponse({ success: true, running: true });
   } else if (message.action === 'stop') {
-    stopNavigationProcess();
+    stopDetectionProcess();
     sendResponse({ success: true, running: false });
   } else if (message.action === 'getStatus') {
     sendResponse({ running: isRunning });
