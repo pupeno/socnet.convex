@@ -26,19 +26,6 @@ export async function getByWorkosId(ctx: QueryCtx | MutationCtx, workosOrgId: st
 }
 
 /**
- * Internal query wrapper for getByWorkosId, used when called from actions.
- */
-export const getByWorkosIdQuery = internalQuery({
-  args: {
-    workosOrgId: v.string(),
-  },
-  returns: v.union(organizationV, v.null()),
-  handler: async (ctx, args) => {
-    return await getByWorkosId(ctx, args.workosOrgId);
-  },
-});
-
-/**
  * Given a WorkOS organization ID, get or create the organization in Convex.
  * This is a helper function that can be called directly from mutations.
  * For actions, use the internalMutation wrapper below.
@@ -48,7 +35,9 @@ export async function getOrCreateByWorkosId(
   workosOrgId: string
 ): Promise<Doc<'organizations'>> {
   // First, try to find existing organization
-  let org = await getByWorkosId(ctx, workosOrgId);
+  let org = await ctx.db.query('organizations')
+    .withIndex('by_workosId', (q) => q.eq('workosId', workosOrgId))
+    .unique();
   if (org) {
     return org;
   }
