@@ -8,7 +8,7 @@ export default defineSchema({
 
   channels: defineTable({
     organizationId: v.id('organizations'),
-    platform: v.union(v.literal('threads'), v.literal('bluesky')),
+    platform: v.union(v.literal('threads')),
     handle: v.string(),
   })
     .index('by_organizationId', ['organizationId']),

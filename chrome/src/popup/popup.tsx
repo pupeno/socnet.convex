@@ -104,22 +104,22 @@ const AuthenticatedContent: React.FC = () => {
     });
   };
 
-  const getProfileUrl = (platform: 'threads' | 'bluesky', handle: string): string => {
+  const getProfileUrl = (platform: 'threads', handle: string): string => {
     if (platform === 'threads') {
       return `https://www.threads.net/@${handle}`;
     } else {
-      return `https://bsky.app/profile/${handle}`;
+      throw new Error(`Unsupported platform: ${platform} for ${handle}`);
     }
   };
 
-  const openChannel = (platform: 'threads' | 'bluesky', handle: string) => {
+  const openChannel = (platform: 'threads', handle: string) => {
     chrome.tabs.create({ url: getProfileUrl(platform, handle) });
   };
 
   return (
     <>
       <p className="text-sm text-gray-600 mb-2">Built with TypeScript + React</p>
-      
+
       {user && (
         <div className="mt-4 p-3 bg-gray-100 rounded">
           <p className="text-sm text-gray-700">
@@ -145,7 +145,7 @@ const AuthenticatedContent: React.FC = () => {
               >
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold uppercase text-gray-500">
-                    {channel.platform === 'threads' ? 'Threads' : 'Bluesky'}
+                    Threads
                   </span>
                   <span className="text-sm text-gray-700">@{channel.handle}</span>
                 </div>

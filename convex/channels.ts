@@ -14,7 +14,7 @@ export const list = query({
       _id: v.id('channels'),
       _creationTime: v.number(),
       organizationId: v.id('organizations'),
-      platform: v.union(v.literal('threads'), v.literal('bluesky')),
+      platform: v.union(v.literal('threads')),
       handle: v.string(),
     })
   ),
@@ -32,11 +32,10 @@ export const list = query({
  * 
  * Handles are stored cleanly without @ symbol:
  * - Threads: "username" (not "@username")
- * - Bluesky: "username" or "username.bsky.social" (not "@username")
  */
 export const create = mutation({
   args: {
-    platform: v.union(v.literal('threads'), v.literal('bluesky')),
+    platform: v.union(v.literal('threads')),
     handle: v.string(), // Clean handle without @ symbol
   },
   returns: v.id('channels'),
