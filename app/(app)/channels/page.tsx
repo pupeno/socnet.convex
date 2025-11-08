@@ -13,7 +13,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/lib/ui/select';
-import { SiThreads, SiBluesky } from 'react-icons/si';
+import { SiThreads } from 'react-icons/si';
 import { Trash2, Pencil, Check, X } from 'lucide-react';
 import {
     AlertDialog,
@@ -47,7 +47,7 @@ function ChannelsContent() {
     const createChannel = useMutation(api.channels.create);
     const removeChannel = useMutation(api.channels.remove);
     const updateChannel = useMutation(api.channels.update);
-    const [platform, setPlatform] = useState<'threads' | 'bluesky'>('threads');
+    const [platform, setPlatform] = useState<'threads'>('threads');
     const [handle, setHandle] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [channelToDelete, setChannelToDelete] = useState<Id<'channels'> | null>(null);
@@ -112,13 +112,12 @@ function ChannelsContent() {
         }
     };
 
-    const getProfileUrl = (platform: 'threads' | 'bluesky', handle: string): string => {
+    const getProfileUrl = (platform: 'threads', handle: string): string => {
         // Handles are stored cleanly without @ symbol in the database
         if (platform === 'threads') {
             return `https://www.threads.net/@${handle}`;
-        } else {
-            return `https://bsky.app/profile/${handle}`;
         }
+        throw new Error(`Unsupported platform: ${platform} for ${handle}`);
     };
 
     const getProfileUrlParts = (platform: 'threads' | 'bluesky', handle: string) => {
@@ -129,10 +128,7 @@ function ChannelsContent() {
                 handle: handle,
             };
         } else {
-            return {
-                prefix: 'https://bsky.app/profile/',
-                handle: handle,
-            };
+            throw new Error(`Unsupported platform: ${platform} for ${handle}`);
         }
     };
 
@@ -153,7 +149,7 @@ function ChannelsContent() {
                         {channels.map((channel) => {
                             const profileUrl = getProfileUrl(channel.platform, channel.handle);
                             const urlParts = getProfileUrlParts(channel.platform, channel.handle);
-                            const Icon = channel.platform === 'threads' ? SiThreads : SiBluesky;
+                            const Icon = SiThreads;
                             return (
                                 <div
                                     key={channel._id}
@@ -241,7 +237,7 @@ function ChannelsContent() {
                 <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-4">
                     <Select
                         value={platform}
-                        onValueChange={(value) => setPlatform(value as 'threads' | 'bluesky')}
+                        onValueChange={(value) => setPlatform(value as 'threads')}
                     >
                         <SelectTrigger className="w-full sm:w-auto">
                             <SelectValue placeholder="Select platform" />
@@ -251,12 +247,6 @@ function ChannelsContent() {
                                 <div className="flex items-center gap-2">
                                     <SiThreads className="size-4" />
                                     <span>Threads</span>
-                                </div>
-                            </SelectItem>
-                            <SelectItem value="bluesky">
-                                <div className="flex items-center gap-2">
-                                    <SiBluesky className="size-4" />
-                                    <span>Bluesky</span>
                                 </div>
                             </SelectItem>
                         </SelectContent>

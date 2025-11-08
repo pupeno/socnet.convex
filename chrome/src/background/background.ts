@@ -22,7 +22,7 @@ interface AuthStatus {
 
 interface Channel {
   _id: string;
-  platform: 'threads' | 'bluesky';
+  platform: 'threads';
   handle: string;
 }
 
@@ -68,7 +68,7 @@ async function fetchChannels(): Promise<Channel[]> {
   return channels as Channel[];
 }
 
-function getProfileUrl(platform: 'threads' | 'bluesky', handle: string): string {
+function getProfileUrl(platform: 'threads', handle: string): string {
   if (platform === 'threads') {
     return `https://www.threads.net/@${handle}`;
   } else {
@@ -84,10 +84,6 @@ function getSiteName(url: string): string {
   if (url.includes('threads.net')) {
     const match = url.match(/@([^/]+)/);
     return match ? `threads.net/@${match[1]}` : 'threads.net';
-  }
-  if (url.includes('bsky.app')) {
-    const match = url.match(/profile\/([^/]+)/);
-    return match ? `bsky.app/${match[1]}` : 'bsky.app';
   }
   return url;
 }
@@ -111,8 +107,7 @@ async function loadChannels(): Promise<boolean> {
   const newChannelNames = new Map<string, string>();
   channels.forEach(channel => {
     const url = getProfileUrl(channel.platform, channel.handle);
-    const platformName = channel.platform === 'threads' ? 'Threads' : 'Bluesky';
-    newChannelNames.set(url, `${platformName} @${channel.handle}`);
+    newChannelNames.set(url, `Threads @${channel.handle}`);
   });
 
   channelUrls = newChannelUrls;
