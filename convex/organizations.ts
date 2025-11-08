@@ -15,13 +15,14 @@ export const organizationV = v.object({
  * This is a helper function that can be called directly from queries/mutations.
  * For actions, use the internalQuery wrapper below.
  */
-export async function getByWorkosId(
-  ctx: QueryCtx | MutationCtx,
-  workosOrgId: string
-): Promise<Doc<'organizations'> | null> {
-  return await ctx.db.query('organizations')
+export async function getByWorkosId(ctx: QueryCtx | MutationCtx, workosOrgId: string) {
+  const org = await ctx.db.query('organizations')
     .withIndex('by_workosId', (q) => q.eq('workosId', workosOrgId))
     .unique();
+  if (!org) {
+    throw new Error(`Organization with WorkOS ID ${workosOrgId} not found`);
+  }
+  return org;
 }
 
 /**
