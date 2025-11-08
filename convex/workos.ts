@@ -1,47 +1,49 @@
-"use node";
-
 import { internalAction } from './_generated/server';
 import { v } from 'convex/values';
 import { WorkOS } from '@workos-inc/node';
+import { internal } from './_generated/api';
 
 const workos = new WorkOS(process.env.WORKOS_API_KEY);
 
 /**
- * Get or create an organization for a user.
- * First checks if the user has any organization memberships.
- * If they do, returns the first organization ID.
- * If they don't, creates a new organization and adds the user to it.
+ * Sync a workos user and org.
  */
-export const getOrCreateWorkosOrganization = internalAction({
+export const syncWorkos = internalAction({
   args: {
-    workosUserId: v.string(), // WorkOS user ID (from identity.subject)
+    workosUserId: v.string(),
+    workosOrgId: v.optional(v.string()),
   },
-  returns: v.string(), // WorkOS organization ID
   handler: async (ctx, args) => {
-    // First, check if user has any organization memberships and if so, return the first (only one org per user).
-    const memberships = await workos.userManagement.listOrganizationMemberships({ userId: args.workosUserId });
-    if (memberships.data && memberships.data.length > 0) {
-      return memberships.data[0].organizationId;
+    let workosOrgId = args.workosOrgId
+
+    // Let's double check this user doesn't belong to an organization (so that this action can be called without the org ID).
+    if (!workosOrgId) {
+      const memberships = await workos.userManagement.listOrganizationMemberships({ userId: args.workosUserId });
+      if (memberships.data && memberships.data.length > 0) {
+        workosOrgId = memberships.data[0].organizationId;
+      }
     }
 
-    // We'll have to create an organization for the user, so let's build up the name.
-    const user = await workos.userManagement.getUser(args.workosUserId);
-    let organizationName: string;
-    if (user.firstName && user.lastName) {
-      organizationName = `${user.firstName} ${user.lastName}`;
-    } else {
-      organizationName = user.email;
+    // The user doesn't belong to any organization, so we need to create one.
+    if (!workosOrgId) {
+      // Get the user details to use them to generate the organization name.
+      const user = await workos.userManagement.getUser(args.workosUserId);
+      let organizationName: string;
+      if (user.firstName && user.lastName) {
+        organizationName = `${user.firstName} ${user.lastName}`;
+      } else {
+        organizationName = user.email;
+      }
+
+      // Create organization in WorkOS.
+      const organization = await workos.organizations.createOrganization({ name: organizationName });
+      workosOrgId = organization.id;
+
+      // Add the user to the newly created organization
+      await workos.userManagement.createOrganizationMembership({ organizationId: organization.id, userId: args.workosUserId });
     }
 
-    // Create org and add user to it.
-    const organization = await workos.organizations.createOrganization({ name: organizationName });
-
-    // Add the user to the newly created organization
-    await workos.userManagement.createOrganizationMembership({
-      organizationId: organization.id,
-      userId: args.workosUserId,
-    });
-
-    return organization.id;
+    // Ensure the organization exists in Convex.
+    await ctx.runMutation(internal.organizations.getOrCreateByWorkosId, { workosOrgId });
   },
 });

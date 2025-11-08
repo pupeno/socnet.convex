@@ -26,14 +26,10 @@ export const getByWorkosId = internalQuery({
 });
 
 /**
- * Get an organization by WorkOS ID, creating it if it doesn't exist.
- * This is idempotent - calling it multiple times with the same workosId
- * will return the same organization ID.
+ * Given a WorkOS organization ID, get or create the organization in Convex.
  */
 export const getOrCreateByWorkosId = internalMutation({
-  args: {
-    workosOrgId: v.string(),
-  },
+  args: { workosOrgId: v.string(), },
   returns: organizationV,
   handler: async (ctx, args): Promise<Doc<'organizations'>> => {
     // First, try to find existing organization
