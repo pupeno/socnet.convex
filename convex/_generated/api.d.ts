@@ -8,7 +8,11 @@
  * @module
  */
 
+import type * as auth from "../auth.js";
+import type * as channels from "../channels.js";
 import type * as myFunctions from "../myFunctions.js";
+import type * as organizations from "../organizations.js";
+import type * as workos from "../workos.js";
 
 import type {
   ApiFromModules,
@@ -25,7 +29,11 @@ import type {
  * ```
  */
 declare const fullApi: ApiFromModules<{
+  auth: typeof auth;
+  channels: typeof channels;
   myFunctions: typeof myFunctions;
+  organizations: typeof organizations;
+  workos: typeof workos;
 }>;
 declare const fullApiWithMounts: typeof fullApi;
 
