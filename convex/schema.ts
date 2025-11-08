@@ -1,7 +1,15 @@
-import { defineSchema } from 'convex/server';
+import { defineSchema, defineTable } from 'convex/server';
+import { v } from 'convex/values';
 
-// The schema is entirely optional.
-// You can delete this file (schema.ts) and the
-// app will continue to work.
-// The schema provides more precise TypeScript types.
-export default defineSchema({});
+export default defineSchema({
+  organizations: defineTable({
+    workosId: v.string(),
+  }).index('by_workosId', ['workosId']),
+
+  channels: defineTable({
+    organizationId: v.id('organizations'),
+    platform: v.union(v.literal('threads'), v.literal('bluesky')),
+    handle: v.string(),
+  })
+    .index('by_organizationId', ['organizationId']),
+});
