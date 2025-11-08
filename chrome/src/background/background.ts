@@ -2,9 +2,6 @@
 import { ConvexHttpClient } from 'convex/browser';
 import { api } from '../../../convex/_generated/api';
 
-let isRunning = false;
-
-
 interface AuthStatus {
   isAuthenticated: boolean;
   user: { id: string; email: string } | null;
@@ -16,6 +13,12 @@ interface Channel {
   platform: 'threads';
   handle: string;
 }
+
+let isRunning = false;
+let tickTimeoutId: number | null = null;
+let matchedChannel: Channel | null = null;
+let nextTickTimestamp: number | null = null;
+let attachedTabId: number | null = null;
 
 async function fetchAuthStatus(): Promise<AuthStatus> {
   if (!import.meta.env.VITE_WEB_APP_URL) {
@@ -142,36 +145,14 @@ async function detectUsernameFromThreadsTab(tabId: number): Promise<string | nul
   }
 }
 
-async function startDetectionProcess() {
-  if (isRunning) return;
-
-  isRunning = true;
-
-  // Fetch channels from server
-  const channels = await fetchChannels();
-
-  if (channels.length === 0) {
-    console.log('[Background] No channels found');
-    isRunning = false;
-    return;
-  }
-
-  // Get the current active tab
-  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!activeTab?.id) {
-    console.error('[Background] No active tab found');
-    isRunning = false;
-    return;
-  }
-
-  // Navigate current tab to Threads.com homepage
-  await chrome.tabs.update(activeTab.id, { url: 'https://www.threads.com' });
-
-  // Wait for page to load (including any redirects)
-  await new Promise<void>((resolve) => {
+/**
+ * Waits for a tab to finish loading
+ */
+async function waitForTabLoad(tabId: number, timeout: number = 10000): Promise<void> {
+  return new Promise<void>((resolve) => {
     let resolved = false;
-    const listener = (tabId: number, changeInfo: chrome.tabs.TabChangeInfo) => {
-      if (tabId === activeTab.id && changeInfo.status === 'complete' && !resolved) {
+    const listener = (id: number, changeInfo: chrome.tabs.TabChangeInfo) => {
+      if (id === tabId && changeInfo.status === 'complete' && !resolved) {
         resolved = true;
         chrome.tabs.onUpdated.removeListener(listener);
         // Give a small delay after page load to ensure redirects complete
@@ -179,50 +160,239 @@ async function startDetectionProcess() {
       }
     };
     chrome.tabs.onUpdated.addListener(listener);
-    // Timeout after 10 seconds
+    // Timeout after specified seconds
     setTimeout(() => {
       if (!resolved) {
         resolved = true;
         chrome.tabs.onUpdated.removeListener(listener);
         resolve();
       }
-    }, 10000);
+    }, timeout);
   });
+}
 
-  // Detect username from the current tab
-  const detectedUsername = await detectUsernameFromThreadsTab(activeTab.id);
+/**
+ * Gets the profile URL for a channel
+ */
+function getProfileUrl(channel: Channel): string {
+  if (channel.platform === 'threads') {
+    return `https://www.threads.com/@${channel.handle}`;
+  }
+  throw new Error(`Unsupported platform: ${channel.platform}`);
+}
 
-  if (detectedUsername) {
-    // Match against channels
-    const matchedChannel = channels.find(
-      (channel) => channel.handle.toLowerCase() === detectedUsername.toLowerCase()
-    );
+/**
+ * Checks if the attached tab still exists
+ */
+async function checkTabExists(tabId: number): Promise<boolean> {
+  try {
+    await chrome.tabs.get(tabId);
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
 
-    if (matchedChannel) {
-      console.log(`[Background] SUCCESS: Detected username "${detectedUsername}" matches channel "${matchedChannel.handle}"`);
-    } else {
-      console.log(`[Background] Detected username "${detectedUsername}" but no matching channel found`);
+/**
+ * Performs one tick of work: checks for channel match and reloads accordingly
+ */
+async function performTick() {
+  if (!isRunning || !attachedTabId) return;
+
+  try {
+    // Check if the attached tab still exists
+    const tabExists = await checkTabExists(attachedTabId);
+    if (!tabExists) {
+      console.error('[Background] Attached tab no longer exists, stopping process');
+      stopDetectionProcess();
+      return;
     }
-  } else {
-    console.log('[Background] Could not detect Threads username (user may not be logged in)');
+
+    // Fetch channels from server
+    const channels = await fetchChannels();
+
+    if (channels.length === 0) {
+      console.log('[Background] No channels found, skipping tick');
+      scheduleNextTick();
+      return;
+    }
+
+    // If we have a matched channel, reload its profile
+    if (matchedChannel) {
+      const profileUrl = getProfileUrl(matchedChannel);
+      console.log(`[Background] Reloading profile: ${profileUrl}`);
+      await chrome.tabs.update(attachedTabId, { url: profileUrl });
+      await waitForTabLoad(attachedTabId);
+      updateStatusStorage();
+      scheduleNextTick();
+      return;
+    }
+
+    // No match yet - check if we're on threads.com, if not navigate there
+    const tab = await chrome.tabs.get(attachedTabId);
+    const currentUrl = tab.url;
+    if (!currentUrl || !currentUrl.includes('threads.com')) {
+      console.log('[Background] Navigating to Threads.com homepage');
+      await chrome.tabs.update(attachedTabId, { url: 'https://www.threads.com' });
+      await waitForTabLoad(attachedTabId);
+    } else {
+      // Already on threads.com, reload the page
+      console.log('[Background] Reloading Threads.com page to check for channel match');
+      await chrome.tabs.reload(attachedTabId);
+      await waitForTabLoad(attachedTabId);
+    }
+
+    // Detect username from the attached tab
+    const detectedUsername = await detectUsernameFromThreadsTab(attachedTabId);
+
+    if (detectedUsername) {
+      // Match against channels
+      const foundChannel = channels.find(
+        (channel) => channel.handle.toLowerCase() === detectedUsername.toLowerCase()
+      );
+
+      if (foundChannel) {
+        matchedChannel = foundChannel;
+        updateStatusStorage();
+        console.log(`[Background] SUCCESS: Detected username "${detectedUsername}" matches channel "${foundChannel.handle}"`);
+      } else {
+        console.log(`[Background] Detected username "${detectedUsername}" but no matching channel found`);
+      }
+    } else {
+      console.log('[Background] Could not detect Threads username (user may not be logged in)');
+    }
+
+    scheduleNextTick();
+  } catch (error) {
+    console.error('[Background] Error during tick:', error);
+    scheduleNextTick();
+  }
+}
+
+/**
+ * Generates a random interval between 55 and 135 seconds (in milliseconds)
+ */
+function getRandomTickInterval(): number {
+  const minSeconds = 5 //55;
+  const maxSeconds = 20 //135;
+  const randomSeconds = Math.floor(Math.random() * (maxSeconds - minSeconds + 1)) + minSeconds;
+  return randomSeconds * 1000;
+}
+
+/**
+ * Updates the storage with current status for popup display
+ */
+function updateStatusStorage() {
+  const nextAction = matchedChannel
+    ? `Reload profile: @${matchedChannel.handle}`
+    : 'Check for channel match';
+
+  chrome.storage.local.set({
+    navigationState: {
+      isRunning,
+      nextAction,
+      nextTickTimestamp,
+      matchedChannel: matchedChannel ? {
+        _id: matchedChannel._id,
+        platform: matchedChannel.platform,
+        handle: matchedChannel.handle,
+      } : null,
+    },
+  });
+}
+
+/**
+ * Schedules the next tick
+ */
+function scheduleNextTick() {
+  if (!isRunning) return;
+
+  const interval = getRandomTickInterval();
+  nextTickTimestamp = Date.now() + interval;
+  console.log(`[Background] Scheduling next tick in ${interval / 1000} seconds`);
+
+  updateStatusStorage();
+
+  tickTimeoutId = setTimeout(() => {
+    performTick();
+  }, interval) as unknown as number;
+}
+
+async function startDetectionProcess(tabId?: number) {
+  if (isRunning) return;
+
+  // Get the tab ID - either from parameter or from current active tab
+  let targetTabId = tabId;
+  if (!targetTabId) {
+    const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!activeTab?.id) {
+      console.error('[Background] No active tab found, cannot start process');
+      return;
+    }
+    targetTabId = activeTab.id;
   }
 
-  isRunning = false;
+  // Verify the tab exists
+  const tabExists = await checkTabExists(targetTabId);
+  if (!tabExists) {
+    console.error('[Background] Tab does not exist, cannot start process');
+    return;
+  }
+
+  isRunning = true;
+  attachedTabId = targetTabId;
+  matchedChannel = null; // Reset matched channel when starting
+  nextTickTimestamp = null;
+
+  console.log(`[Background] Starting detection process with tick system on tab ${targetTabId}`);
+
+  updateStatusStorage();
+
+  // Start the first tick immediately
+  performTick();
 }
 
 function stopDetectionProcess() {
   isRunning = false;
+  attachedTabId = null;
+  matchedChannel = null;
+  nextTickTimestamp = null;
+
+  if (tickTimeoutId !== null) {
+    clearTimeout(tickTimeoutId);
+    tickTimeoutId = null;
+  }
+
+  // Clear storage
+  chrome.storage.local.remove('navigationState');
+
+  console.log('[Background] Stopped detection process');
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'start') {
-    startDetectionProcess();
-    sendResponse({ success: true, running: true });
+    // Always get the active tab when starting - this is the tab the process will be attached to
+    startDetectionProcess().then(() => {
+      sendResponse({ success: true, running: true });
+    }).catch((error) => {
+      console.error('[Background] Error starting process:', error);
+      sendResponse({ success: false, running: false, error: error.message });
+    });
+    return true; // Keep the message channel open for async response
   } else if (message.action === 'stop') {
     stopDetectionProcess();
     sendResponse({ success: true, running: false });
   } else if (message.action === 'getStatus') {
-    sendResponse({ running: isRunning });
+    sendResponse({
+      running: isRunning,
+      nextTickTimestamp,
+      attachedTabId,
+      matchedChannel: matchedChannel ? {
+        _id: matchedChannel._id,
+        platform: matchedChannel.platform,
+        handle: matchedChannel.handle,
+      } : null,
+    });
   }
   return true; // Keep the message channel open for async response
 });

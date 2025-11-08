@@ -48,13 +48,39 @@ const AuthenticatedContent: React.FC = () => {
   const channels = useQuery(api.channels.list);
   const [isRunning, setIsRunning] = React.useState(false);
   const [nextAction, setNextAction] = React.useState<string | null>(null);
-  const [countdown, setCountdown] = React.useState(0);
+  const [nextTickTimestamp, setNextTickTimestamp] = React.useState<number | null>(null);
+  const [countdown, setCountdown] = React.useState<number | null>(null);
+
+  // Update countdown every second
+  React.useEffect(() => {
+    if (!isRunning || !nextTickTimestamp) {
+      setCountdown(null);
+      return;
+    }
+
+    const updateCountdown = () => {
+      const now = Date.now();
+      const remaining = Math.max(0, Math.floor((nextTickTimestamp - now) / 1000));
+      setCountdown(remaining);
+    };
+
+    // Update immediately
+    updateCountdown();
+
+    // Update every second
+    const interval = setInterval(updateCountdown, 1000);
+
+    return () => clearInterval(interval);
+  }, [isRunning, nextTickTimestamp]);
 
   React.useEffect(() => {
     // Check initial status
     chrome.runtime.sendMessage({ action: 'getStatus' }, (response) => {
       if (response?.running !== undefined) {
         setIsRunning(response.running);
+      }
+      if (response?.nextTickTimestamp) {
+        setNextTickTimestamp(response.nextTickTimestamp);
       }
     });
 
@@ -63,7 +89,7 @@ const AuthenticatedContent: React.FC = () => {
       if (result.navigationState) {
         setIsRunning(result.navigationState.isRunning);
         setNextAction(result.navigationState.nextAction);
-        setCountdown(result.navigationState.countdown || 0);
+        setNextTickTimestamp(result.navigationState.nextTickTimestamp || null);
       }
     });
 
@@ -74,7 +100,12 @@ const AuthenticatedContent: React.FC = () => {
         if (state) {
           setIsRunning(state.isRunning);
           setNextAction(state.nextAction);
-          setCountdown(state.countdown || 0);
+          setNextTickTimestamp(state.nextTickTimestamp || null);
+        } else {
+          // Storage was cleared (stopped)
+          setIsRunning(false);
+          setNextAction(null);
+          setNextTickTimestamp(null);
         }
       }
     };
@@ -99,7 +130,8 @@ const AuthenticatedContent: React.FC = () => {
       if (response?.success) {
         setIsRunning(false);
         setNextAction(null);
-        setCountdown(0);
+        setNextTickTimestamp(null);
+        setCountdown(null);
       }
     });
   };
@@ -155,13 +187,13 @@ const AuthenticatedContent: React.FC = () => {
         )}
       </div>
 
-      {isRunning && nextAction && (
+      {isRunning && nextAction && countdown !== null && (
         <div className="mt-4 p-3 bg-blue-50 rounded border border-blue-200">
           <p className="text-sm text-gray-700 mb-1">
             <strong>Next:</strong> {nextAction}
           </p>
           <p className="text-lg font-semibold text-blue-600">
-            {countdown}s
+            {countdown > 0 ? `${countdown}s` : 'Executing...'}
           </p>
         </div>
       )}
