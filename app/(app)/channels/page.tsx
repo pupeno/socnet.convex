@@ -1,7 +1,7 @@
 'use client';
 
 import { Authenticated, Unauthenticated } from 'convex/react';
-import { useMutation, useQuery, useAction } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import { api } from '@/convex/_generated/api';
 import { useState } from 'react';
 import { Button } from '@/lib/ui/button';
@@ -45,8 +45,8 @@ export default function ChannelsPage() {
 function ChannelsContent() {
     const channels = useQuery(api.channels.list);
     const createChannel = useMutation(api.channels.create);
-    const removeChannel = useAction(api.channels.remove);
-    const updateChannel = useAction(api.channels.update);
+    const removeChannel = useMutation(api.channels.remove);
+    const updateChannel = useMutation(api.channels.update);
     const [platform, setPlatform] = useState<'threads' | 'bluesky'>('threads');
     const [handle, setHandle] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
