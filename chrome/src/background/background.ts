@@ -1,7 +1,6 @@
 /// <reference types="chrome" />
-
-// Background service worker for Chrome Extension
-// Runs in the background and handles extension lifecycle events
+import { ConvexHttpClient } from 'convex/browser';
+import { api } from '../../../convex/_generated/api';
 
 let navigationInterval: number | null = null;
 let countdownInterval: number | null = null;
@@ -9,26 +8,126 @@ let isRunning = false;
 let nextNavigationTime: number | null = null;
 let nextSiteIndex: number = 0;
 let trackedTabId: number | null = null;
+let channelUrls: string[] = [];
+let channelNames: Map<string, string> = new Map(); // Map URL to display name
 
-const SITES = ['https://twitter.com', 'https://threads.net', 'https://linkedin.com', 'https://bsky.app', 'https://mastodon.social'];
 const DELAY_MS = 10000; // 10 seconds
 
+
+interface AuthStatus {
+  isAuthenticated: boolean;
+  user: { id: string; email: string } | null;
+  accessToken: string | null;
+}
+
+interface Channel {
+  _id: string;
+  platform: 'threads' | 'bluesky';
+  handle: string;
+}
+
+async function fetchAuthStatus(): Promise<AuthStatus> {
+  if (!import.meta.env.VITE_WEB_APP_URL) {
+    throw new Error('VITE_WEB_APP_URL is not set');
+  }
+
+  const response = await fetch(`${import.meta.env.VITE_WEB_APP_URL}/api/auth-status`, {
+    method: 'GET',
+    credentials: 'include',
+  });
+
+  if (response.ok) {
+    const data = await response.json();
+    return {
+      isAuthenticated: data.isAuthenticated ?? false,
+      user: data.user ?? null,
+      accessToken: data.accessToken ?? null,
+    };
+  } else {
+    return {
+      isAuthenticated: false,
+      user: null,
+      accessToken: null,
+    };
+  }
+}
+
+async function fetchChannels(): Promise<Channel[]> {
+  if (!import.meta.env.VITE_CONVEX_URL) {
+    throw new Error('VITE_CONVEX_URL is not set');
+  }
+
+  const authStatus = await fetchAuthStatus();
+  if (!authStatus.isAuthenticated || !authStatus.accessToken) {
+    return [];
+  }
+
+  const client = new ConvexHttpClient(import.meta.env.VITE_CONVEX_URL);
+  client.setAuth(authStatus.accessToken);
+  const channels = await client.query(api.channels.list, {});
+  return channels as Channel[];
+}
+
+function getProfileUrl(platform: 'threads' | 'bluesky', handle: string): string {
+  if (platform === 'threads') {
+    return `https://www.threads.net/@${handle}`;
+  } else {
+    throw new Error(`Unsupported platform: ${platform} for ${handle}`);
+  }
+}
+
 function getSiteName(url: string): string {
-  if (url.includes('twitter.com')) return 'twitter.com';
-  if (url.includes('threads.net')) return 'threads.net';
-  if (url.includes('linkedin.com')) return 'linkedin.com';
-  if (url.includes('bsky.app')) return 'bsky.app';
-  if (url.includes('mastodon.social')) return 'mastodon.social';
+  const name = channelNames.get(url);
+  if (name) return name;
+
+  // Fallback parsing
+  if (url.includes('threads.net')) {
+    const match = url.match(/@([^/]+)/);
+    return match ? `threads.net/@${match[1]}` : 'threads.net';
+  }
+  if (url.includes('bsky.app')) {
+    const match = url.match(/profile\/([^/]+)/);
+    return match ? `bsky.app/${match[1]}` : 'bsky.app';
+  }
   return url;
 }
 
+async function loadChannels(): Promise<boolean> {
+  const channels = await fetchChannels();
+
+  if (channels.length === 0) {
+    if (channelUrls.length > 0) {
+      console.warn('[Background] All channels were removed, stopping navigation');
+      if (isRunning) {
+        stopNavigationProcess();
+      }
+    }
+    channelUrls = [];
+    channelNames.clear();
+    return false;
+  }
+
+  const newChannelUrls = channels.map(channel => getProfileUrl(channel.platform, channel.handle));
+  const newChannelNames = new Map<string, string>();
+  channels.forEach(channel => {
+    const url = getProfileUrl(channel.platform, channel.handle);
+    const platformName = channel.platform === 'threads' ? 'Threads' : 'Bluesky';
+    newChannelNames.set(url, `${platformName} @${channel.handle}`);
+  });
+
+  channelUrls = newChannelUrls;
+  channelNames = newChannelNames;
+
+  return true;
+}
+
 async function updateNavigationState() {
-  if (!isRunning || nextNavigationTime === null) return;
-  
+  if (!isRunning || nextNavigationTime === null || channelUrls.length === 0) return;
+
   const now = Date.now();
   const timeRemaining = Math.max(0, nextNavigationTime - now);
-  const nextUrl = SITES[nextSiteIndex];
-  
+  const nextUrl = channelUrls[nextSiteIndex];
+
   await chrome.storage.local.set({
     navigationState: {
       nextAction: `Visit ${getSiteName(nextUrl)}`,
@@ -50,40 +149,21 @@ async function clearNavigationState() {
 
 async function navigateToSite(url: string) {
   if (trackedTabId === null) {
-    console.error(`No tracked tab to navigate to ${url}`);
+    throw new Error(`No tracked tab to navigate to ${url}`);
     stopNavigationProcess();
     return;
   }
 
-  try {
-    // Check if tab still exists
-    const tab = await chrome.tabs.get(trackedTabId);
-    if (!tab) {
-      console.error(`Tracked tab ${trackedTabId} no longer exists`);
-      stopNavigationProcess();
-      return;
-    }
-
-    // Navigate the tracked tab without making it active
-    await chrome.tabs.update(trackedTabId, { url, active: false });
-    console.log(`Successfully navigated tab ${trackedTabId} to ${url} (background)`);
-  } catch (error) {
-    console.error(`Error navigating to ${url}:`, error);
-    // If tab doesn't exist, stop the process
-    if (error instanceof Error && (error.message.includes('No tab with id') || error.message.includes('Invalid tab ID'))) {
-      console.log('Tracked tab was closed, stopping navigation process');
-      stopNavigationProcess();
-    } else {
-      // Store error in storage so popup can display it
-      await chrome.storage.local.set({
-        navigationError: {
-          url,
-          error: error instanceof Error ? error.message : String(error),
-          timestamp: Date.now(),
-        },
-      });
-    }
+  // Check if tab still exists
+  const tab = await chrome.tabs.get(trackedTabId);
+  if (!tab) {
+    throw new Error(`Tracked tab ${trackedTabId} no longer exists`);
+    stopNavigationProcess();
+    return;
   }
+
+  // Navigate the tracked tab without making it active
+  await chrome.tabs.update(trackedTabId, { url, active: false });
 }
 
 function startCountdownInterval() {
@@ -105,45 +185,47 @@ function startCountdownInterval() {
   }, 1000) as unknown as number;
 }
 
+
 async function startNavigationProcess() {
   if (isRunning) return;
-  
+
+  await loadChannels();
+
   // Get the current active tab and store its ID
-  try {
-    const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!activeTab?.id) {
-      console.error('No active tab found to track');
-      return;
-    }
-    trackedTabId = activeTab.id;
-    console.log(`Starting navigation process on tab ${trackedTabId}`);
-  } catch (error) {
-    console.error('Error getting active tab:', error);
-    return;
+  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!activeTab?.id) {
+    throw new Error('No active tab found to track');
   }
-  
+  trackedTabId = activeTab.id;
+
   isRunning = true;
   nextSiteIndex = 0;
 
   const navigateNext = async () => {
     if (!isRunning || trackedTabId === null) return;
 
-    const url = SITES[nextSiteIndex];
-    console.log(`Navigating to ${url} on tracked tab ${trackedTabId}`);
+    await loadChannels(); // true = show changes
+
+    // Ensure nextSiteIndex is valid
+    if (nextSiteIndex >= channelUrls.length) {
+      nextSiteIndex = 0;
+    }
+
+    const url = channelUrls[nextSiteIndex];
     await navigateToSite(url);
 
     // Check if process was stopped (e.g., tab was closed)
     if (!isRunning || trackedTabId === null) return;
 
     // Move to next site
-    nextSiteIndex = (nextSiteIndex + 1) % SITES.length;
-    
+    nextSiteIndex = (nextSiteIndex + 1) % channelUrls.length;
+
     // Set the wall clock time for the next navigation
     nextNavigationTime = Date.now() + DELAY_MS;
-    
+
     // Update state immediately
     await updateNavigationState();
-    
+
     // Start countdown interval if not already running
     if (countdownInterval === null) {
       startCountdownInterval();
@@ -173,14 +255,9 @@ function stopNavigationProcess() {
   clearNavigationState();
 }
 
-chrome.runtime.onInstalled.addListener(() => {
-  // Extension installed
-});
-
 // Listen for tab close events
 chrome.tabs.onRemoved.addListener((tabId) => {
   if (trackedTabId === tabId && isRunning) {
-    console.log(`Tracked tab ${tabId} was closed, stopping navigation process`);
     stopNavigationProcess();
   }
 });
